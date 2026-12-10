@@ -1,4 +1,4 @@
-# Tutorial — x402-grocery
+# Tutorial - x402-grocery
 
 From `git clone` to a paid call returning a real artifact, then to mainnet.
 
@@ -10,7 +10,7 @@ cd x402-grocery
 npm install
 ```
 
-Node 18+ is required (the server uses the built-in `fetch`).
+Node `^22.20.0 || >=24.5.0` is required (see `engines` in `package.json`).
 
 ## 2. Configure (optional)
 
@@ -40,7 +40,7 @@ KROGER_CLIENT_ID=your-client-id
 KROGER_CLIENT_SECRET=your-client-secret
 ```
 
-`source` in every response flips from `"fixture"` to `"kroger"`. Leave them out and the fixture catalog answers instead — same schema, deterministic results.
+`source` in every response flips from `"fixture"` to `"kroger"`. Leave them out and the fixture catalog answers instead - same schema, deterministic results.
 
 ## 3. Run the server
 
@@ -60,7 +60,7 @@ x402-grocery listening on http://localhost:4021
   free routes: GET /health, GET /.well-known/x402
 ```
 
-Check it's alive — `/health` is free:
+Check it's alive - `/health` is free:
 
 ```bash
 curl -s http://localhost:4021/health
@@ -117,11 +117,11 @@ You get `HTTP/1.1 402 Payment Required` and a body listing **both** rails:
 }
 ```
 
-Read it as: *"pay $0.002 of USDC to one of these two addresses, on whichever chain you prefer, then ask again."* `maxAmountRequired` is in atomic units — USDC has 6 decimals, so `"2000"` is `$0.002`.
+Read it as: *"pay $0.002 of USDC to one of these two addresses, on whichever chain you prefer, then ask again."* `maxAmountRequired` is in atomic units - USDC has 6 decimals, so `"2000"` is `$0.002`.
 
 ## 5. Pay for it
 
-### EVM (Base) — `x402-fetch`
+### EVM (Base) - `x402-fetch`
 
 The included client does the whole dance. Give it a funded key:
 
@@ -206,10 +206,10 @@ Then retry the original request with `X-PAYMENT: <x_payment>`. In a browser, [`@
 
 Two things to notice:
 
-- **The artifact is in the body.** There's no job id to poll and no webhook to wait for — the thing you paid for is right there.
+- **The artifact is in the body.** There's no job id to poll and no webhook to wait for - the thing you paid for is right there.
 - **`payment` is your receipt.** It repeats the `X-PAYMENT-RESPONSE` header: which rail settled, the transaction hash or signature, and who paid. Log it; it's your proof of purchase.
 
-`source` tells you which catalog answered. On fixtures the `cartId` is derived from a hash of your request, so the same shopping list always produces the same cart id — handy for tests.
+`source` tells you which catalog answered. On fixtures the `cartId` is derived from a hash of your request, so the same shopping list always produces the same cart id - handy for tests.
 
 ## 7. Go to mainnet
 
@@ -224,10 +224,10 @@ PAY_TO_ADDRESS=0xYourEvmAddress
 SOLANA_PAY_TO_ADDRESS=YourSolanaAddress
 ```
 
-Then deploy anywhere that runs Node, set `PUBLIC_BASE_URL` to your public origin so the 402 `resource` field is right, and submit that origin to [x402scan.com](https://x402scan.com) / the x402 Bazaar / [agentic.market](https://agentic.market) — they read `/.well-known/x402` and list you automatically.
+Then deploy anywhere that runs Node, set `PUBLIC_BASE_URL` to your public origin so the 402 `resource` field is right, and submit that origin to [x402scan.com](https://x402scan.com) / the x402 Bazaar / [agentic.market](https://agentic.market) - they read `/.well-known/x402` and list you automatically.
 
 ## Next
 
-- [API reference](api.md) — every parameter and response field
-- [For AI agents](agents.md) — discovery, MCP, and the skill.md contract
-- [`examples/curl.md`](https://github.com/nirholas/x402-grocery/blob/main/examples/curl.md) — the raw HTTP walkthrough
+- [API reference](api.md) - every parameter and response field
+- [For AI agents](agents.md) - discovery, MCP, and the skill.md contract
+- [`examples/curl.md`](https://github.com/nirholas/x402-grocery/blob/main/examples/curl.md) - the raw HTTP walkthrough

@@ -1,20 +1,19 @@
 # x402-grocery
 
-> Real grocery product search and cart building over the Kroger API, priced per operation
+> Self-hosted grocery product search and cart pricing over x402, paid per call in USDC on Base or Solana. Fixture data by default, live Kroger data with credentials.
 
 x402-grocery is an open-source repository by nirholas, part of the three.ws ecosystem.
 
 ## Docs
 
 - [README](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md): install, usage and reference
-- [Why x402 for this](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#why-x402-for-this)
-- [Quickstart](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#quickstart)
+- [Install and run](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#install-and-run)
 - [API](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#api)
-- [How x402 works](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#how-x402-works)
-- [Real backend / API keys](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#real-backend-api-keys)
+- [Payment rails](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#payment-rails)
+- [Configuration](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#configuration)
 - [Human checkout](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#human-checkout)
 - [For AI agents](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#for-ai-agents)
-- [Docs](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#docs)
+- [FAQ](https://github.com/nirholas/x402-grocery/blob/HEAD/README.md#faq)
 - [AGENTS.md](https://github.com/nirholas/x402-grocery/blob/HEAD/AGENTS.md): guidance for coding agents
 - [Full text for LLMs](https://github.com/nirholas/x402-grocery/blob/HEAD/llms-full.txt): the README inlined
 

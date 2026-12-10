@@ -1,7 +1,7 @@
 {
   "name": "x402-grocery",
   "version": "0.1.0",
-  "description": "Real grocery product search and cart building over the Kroger API, priced per operation",
+  "description": "Self-hosted grocery product search and cart pricing over x402, paid per call in USDC on Base or Solana. Fixture data by default, live Kroger data with credentials.",
   "license": "Apache-2.0",
   "author": "nirholas <nichxbt@gmail.com>",
   "type": "module",
@@ -26,7 +26,10 @@
     "kroger",
     "shopping-cart",
     "product-search",
-    "retail"
+    "retail",
+    "express",
+    "typescript",
+    "x402-server"
   ],
   "scripts": {
     "dev": "tsx src/server.ts",

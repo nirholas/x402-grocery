@@ -3,8 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>x402-grocery — Grocery search and priced carts an agent can buy one query at a time — real Kroger products, prices, and aisle locations.</title>
-<meta name="description" content="Real grocery product search and cart building over the Kroger API, priced per operation Paid per request with x402 micropayments — USDC on Base or Solana.">
+<title>x402-grocery: grocery search and priced carts over x402, USDC on Base or Solana</title>
+<meta name="description" content="x402-grocery is a self-hosted Express server that searches grocery products and prices carts, paid per request in USDC over x402 on Base or Solana. Runs on 30 fixture products, or live Kroger data when you add Kroger credentials.">
+<link rel="canonical" href="https://nirholas.github.io/x402-grocery/">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="x402-grocery">
+<meta property="og:title" content="x402-grocery: grocery search and priced carts over x402, USDC on Base or Solana">
+<meta property="og:description" content="x402-grocery is a self-hosted Express server that searches grocery products and prices carts, paid per request in USDC over x402 on Base or Solana. Runs on 30 fixture products, or live Kroger data when you add Kroger credentials.">
+<meta property="og:url" content="https://nirholas.github.io/x402-grocery/">
+<meta property="og:image" content="https://nirholas.github.io/x402-grocery/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="x402-grocery: grocery search and priced carts over x402, USDC on Base or Solana">
+<meta name="twitter:description" content="x402-grocery is a self-hosted Express server that searches grocery products and prices carts, paid per request in USDC over x402 on Base or Solana. Runs on 30 fixture products, or live Kroger data when you add Kroger credentials.">
+<meta name="twitter:image" content="https://nirholas.github.io/x402-grocery/og.svg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"x402-grocery","description":"x402-grocery is a self-hosted Express server that searches grocery products and prices carts, paid per request in USDC over x402 on Base or Solana. Runs on 30 fixture products, or live Kroger data when you add Kroger credentials.","url":"https://nirholas.github.io/x402-grocery/","codeRepository":"https://github.com/nirholas/x402-grocery","programmingLanguage":"TypeScript","runtimePlatform":"Node.js","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"}}
+</script>
 <style>
   :root {
     --accent: #0052ff;
@@ -70,7 +85,7 @@
 <header class="hero">
   <div class="badge">x402 · USDC on Base + Solana</div>
   <h1>x402-grocery</h1>
-  <p class="tagline">Grocery search and priced carts an agent can buy one query at a time — real Kroger products, prices, and aisle locations.</p>
+  <p class="tagline">Grocery search and priced carts an agent can buy one query at a time: products, prices and aisle locations from 30 fixtures, or live from Kroger when you add credentials.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/nirholas/x402-grocery">GitHub</a>
     <a class="btn ghost" href="tutorial.md">Tutorial</a>
@@ -93,7 +108,7 @@ npm run dev   <span style="color:#7d8a9c"># http://localhost:4021</span></code><
       <tr><td><code>GET /.well-known/x402</code></td><td>free</td><td>Machine-readable discovery manifest</td></tr>
     </table>
   </div>
-  <p>Every paid route returns the purchased artifact <strong>in the 200 body</strong> — nothing is deferred to a webhook or a second fetch.</p>
+  <p>Every paid route returns the purchased artifact <strong>in the 200 body</strong>. Nothing is deferred to a webhook or a second fetch.</p>
 </section>
 
 <section>
@@ -111,11 +126,11 @@ npm run dev   <span style="color:#7d8a9c"># http://localhost:4021</span></code><
 
 <section>
   <h2>Two rails, one challenge</h2>
-  <p>Pay in USDC on Base or Solana — your client picks. The 402 body always lists both.</p>
+  <p>Pay in USDC on Base or Solana. Your client picks. The 402 body always lists both.</p>
   <div class="rails">
     <div class="rail">
       <h3>EVM · Base</h3>
-      <p>USDC on <code>base-sepolia</code> (or <code>base</code>). The wallet signs an EIP-3009 authorization locally — no server round-trip.</p>
+      <p>USDC on <code>base-sepolia</code> (or <code>base</code>). The wallet signs an EIP-3009 authorization locally, with no server round-trip.</p>
       <div class="addr">0x40252CFDF8B20Ed757D61ff157719F33Ec332402</div>
     </div>
     <div class="rail">
@@ -142,7 +157,7 @@ const res = await payFetch("http://localhost:4021/cart", {
   ]}),
 });
 const cart = await res.json();   // priced cart, substitutions, totals</code></pre>
-  <p>Live Kroger data is used when `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` are set (a free developer account at developer.kroger.com). Without them the service answers from a deterministic fixture catalog of ~30 common grocery items and labels every response `"source": "fixture"`. The shape of the response is identical either way, so an agent can develop against fixtures and switch to live data with no code change.</p>
+  <p>Live Kroger data is used when <code>KROGER_CLIENT_ID</code> and <code>KROGER_CLIENT_SECRET</code> are set (a free developer account at developer.kroger.com). Without them the service answers from a deterministic fixture catalog of 30 grocery items and labels every response <code>"source": "fixture"</code>. The shape of the response is identical either way, so an agent can develop against fixtures and switch to live data with no code change.</p>
 </section>
 
 <section>

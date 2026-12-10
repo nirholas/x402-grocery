@@ -1,114 +1,134 @@
 # x402-grocery
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
-[![x402](https://img.shields.io/badge/x402-payment%20protocol-0052ff)](https://x402.org)
-[![USDC on Base + Solana](https://img.shields.io/badge/USDC-Base%20%2B%20Solana-2775ca)](https://x402.org)
+x402-grocery is a self-hosted Express server (TypeScript) that answers grocery product searches and prices shopping lists, charging per request in USDC over [x402](https://x402.org), the HTTP 402 payment protocol, on Base or Solana. `GET /products` costs $0.002 and returns matching products with regular and promo price, size, aisle and stock level. `POST /cart` costs $0.005 and turns a list of items into a priced cart with substitutions, line totals, subtotal, estimated tax and total.
 
-> Grocery search and priced carts an agent can buy one query at a time — real Kroger products, prices, and aisle locations.
+**Demo unless you add Kroger credentials.** The data source is the [Kroger Products API](https://developer.kroger.com/reference), but it is only used when `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` are both set. Without them the server answers from a built-in catalog of 30 fixture products at a fixture store and labels every response `"source": "fixture"`. With them, responses say `"source": "kroger"`. A "cart" here is a priced list: nothing is added to a Kroger account and nothing is bought.
 
-Point an agent at a shopping list and get back a fully priced cart — real products, real shelf prices, real aisle numbers, with out-of-stock items substituted automatically. Each search costs $0.002 and each cart build costs $0.005, paid per call in USDC. No account, no API key, no subscription.
+## Install and run
 
-## Why x402 for this
-
-An agent that wants one grocery price shouldn't have to register a developer account, agree to terms, and manage a rotating OAuth secret — and the operator shouldn't have to run a signup funnel to serve one query. x402 collapses that to a single HTTP round-trip: the agent asks, gets a price, pays $0.002 in USDC, and gets the data. Costs track usage exactly, so an agent that builds one cart a month pays for one cart a month.
-
-## Quickstart
+Requires Node `^22.20.0 || >=24.5.0` and npm.
 
 ```bash
 git clone https://github.com/nirholas/x402-grocery
 cd x402-grocery
 npm install
-npm run dev          # http://localhost:4021
+cp .env.example .env   # optional, but read "Payment rails" below before you expose it
+npm run dev            # http://localhost:4021
 ```
 
-No configuration needed — the server ships with the suite's receive addresses and a deterministic fixture catalog, so the demo works before you have any Kroger credentials. Set `PAY_TO_ADDRESS` / `SOLANA_PAY_TO_ADDRESS` to receive funds yourself.
+An unpaid call to a paid route returns the 402 challenge:
 
 ```bash
-# 1. Unpaid → 402 listing both rails
 curl -i 'http://localhost:4021/products?q=whole%20milk'
+```
 
-# 2. Paid, via any x402 client
-npm run client
+The body is `{"x402Version":1,"error":"X-PAYMENT header is required","accepts":[...]}` with one `accepts` entry per rail (`maxAmountRequired` `"2000"` is $0.002 in USDC base units). To make a paid call with a funded Base Sepolia wallet, run the example client, which prints the artifact and the decoded settlement receipt. Testnet USDC comes from [faucet.circle.com](https://faucet.circle.com).
+
+```bash
+PRIVATE_KEY=0xFundedBaseSepoliaKey npm run client
 ```
 
 ## API
 
 | Route | Price | What you get back |
 |---|---|---|
-| `GET /products` | **$0.002** | matching products with regular and promo prices, size, aisle, and stock level |
-| `POST /cart` | **$0.005** | a priced cart: matched line items, substitutions, line totals, subtotal, tax, and grand total |
+| `GET /products?q=&limit=&locationId=` | $0.002 | `{source, query, locationId, count, products[]}`; each product has `upc`, `description`, `brand`, `category`, `size`, `price.regular`, `price.promo`, `aisle`, `stockLevel`. `limit` is clamped to 1-50 (default 10) |
+| `POST /cart` | $0.005 | Body `{"items":[{"query":"milk","quantity":2}],"locationId":"..."}` (1 to 50 items, each with `query` or `upc`). Returns `{source, cartId, lines[], summary}` with substitutions, `subtotal`, `estimatedTax` and `estimatedTotal` |
 | `GET /health` | free | Liveness, active data source, configured rails |
 | `GET /.well-known/x402` | free | Machine-readable discovery manifest |
 
-Every paid route returns the purchased artifact **in the 200 body**. Nothing is deferred to a webhook or a later fetch.
+Every paid route returns the purchased artifact in the 200 body. Cart rules, from `src/service.ts`: quantity is clamped to 1-99; the first search hit is used; a `upc` that is not found is replaced by the closest hit and flagged `substituted`; an out-of-stock first hit is replaced by the next in-stock candidate; items with no match stay in the cart as `matched: null` with a zero line total; tax is a flat 6.5% estimate, not store-specific. Full reference: [docs/api.md](docs/api.md), [openapi.json](openapi.json), [skill.md](skill.md).
 
-Full reference: [docs/api.md](docs/api.md) · [openapi.json](openapi.json) · [skill.md](skill.md)
+## Payment rails
 
-## How x402 works
+A paid route answers an unpaid request with `402` and an `accepts[]` of USDC on Base (EIP-3009) and USDC on Solana (SPL transfer). The client picks one and retries with the `X-PAYMENT` header. What the code really does (`src/payments.ts`, checked 2026-12-10):
 
-```
-  agent                            x402-grocery                    facilitator
-    │  GET /products          │                                │
-    ├──────────────────────────────▶│                                │
-    │  402 + accepts[base, solana]  │                                │
-    ◀──────────────────────────────┤                                │
-    │  sign USDC authorization      │                                │
-    │  retry + X-PAYMENT            │                                │
-    ├──────────────────────────────▶│  verify + settle               │
-    │                               ├───────────────────────────────▶│
-    │  200 + artifact               │                                │
-    │  + X-PAYMENT-RESPONSE         │  ◀── tx hash / signature ──────┤
-    ◀──────────────────────────────┤                                │
-```
+- **Base** defaults to `base-sepolia` (testnet) with facilitator `https://x402.org/facilitator`. `NETWORK=base` switches to mainnet.
+- **Solana** defaults to **mainnet** (`solana`) with facilitator `https://facilitator.payai.network`. Only `SOLANA_NETWORK=devnet` selects `solana-devnet`; any other value, including `mainnet-beta`, means mainnet.
+- A default install therefore offers a testnet Base rail next to a mainnet Solana rail. A client paying the Solana entry moves real USDC to `SOLANA_PAY_TO_ADDRESS`, which defaults to a public receive address of the suite, not yours. Set `PAY_TO_ADDRESS` and `SOLANA_PAY_TO_ADDRESS` before you expose the server (the startup banner prints a note while a default is in use).
+- **The default `SOLANA_FEE_PAYER` is the devnet sponsor.** The 402's Solana entry carries `extra.feePayer`, and it defaults to `2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4`. PayAI's `/supported` publishes that key for `solana-devnet` and `CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww` for `solana` (mainnet). On the mainnet default the two do not match, so set `SOLANA_FEE_PAYER` to the value your facilitator publishes for the network you serve. I did not settle a live mainnet payment to test this.
+- The facilitators differ. `https://x402.org/facilitator/supported` lists only test networks, so it cannot settle Base mainnet or Solana mainnet. `https://facilitator.payai.network/supported` lists x402 v1 `exact` for `base`, `base-sepolia`, `solana` and `solana-devnet`. This server speaks x402 v1, so for Base mainnet use `NETWORK=base` and `FACILITATOR_URL=https://facilitator.payai.network` (or another facilitator whose `/supported` lists `base`).
+- Working Solana mainnet setup from those lists: keep the defaults for `SOLANA_NETWORK` and `SOLANA_FACILITATOR_URL`, and set `SOLANA_PAY_TO_ADDRESS` and `SOLANA_FEE_PAYER=CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww`, plus a dedicated `SOLANA_RPC_URL`.
 
-**Pay in USDC on Base or Solana — your client picks the rail.** The 402 challenge always lists both:
+**Known defect: the payment settles before the request is validated.** The paywall verifies and settles the payment, then calls the route handler. So `GET /products` without `q` (400), `POST /cart` with a bad body (400), a malformed item that throws, or a Kroger outage (502) all happen after the money moved, and there is no refund path. Validate your input before you pay. The fix is to settle only after the handler returns `2xx`.
 
-| Rail | Network | Asset | payTo |
-|---|---|---|---|
-| EVM | `base-sepolia` (`base` via `NETWORK=base`) | USDC | `0x40252CFDF8B20Ed757D61ff157719F33Ec332402` |
-| Solana | `solana` | USDC (SPL) | `WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW` |
+## Configuration
 
-The Solana rail's `extra.feePayer` is a public facilitator sponsor account that pays the SOL network fee, so a buyer needs only USDC — no SOL for gas. Wallets that sign serialized transactions (Phantom, most agent SDKs) can use the built-in helpers at `POST /api/x402-checkout?action=prepare|encode`.
+Copy `.env.example` to `.env`. Everything is optional.
 
-## Real backend / API keys
+| Variable | Default | Meaning |
+|---|---|---|
+| `PAY_TO_ADDRESS` | suite public Base address | USDC receive address on Base |
+| `SOLANA_PAY_TO_ADDRESS` | suite public Solana address | USDC receive address on Solana |
+| `NETWORK` | `base-sepolia` | `base-sepolia` or `base` (anything else means `base-sepolia`) |
+| `SOLANA_NETWORK` | mainnet (`solana`) | `devnet` selects `solana-devnet` |
+| `FACILITATOR_URL` | `https://x402.org/facilitator` | Facilitator for the Base rail |
+| `SOLANA_FACILITATOR_URL` | `https://facilitator.payai.network` | Facilitator for the Solana rail |
+| `SOLANA_FEE_PAYER` | `2wKupLR9...DBg4` (devnet sponsor) | Fee payer advertised in the Solana 402 |
+| `SOLANA_RPC_URL`, `SOLANA_DEVNET_RPC_URL` | public RPCs | Used by the browser checkout helpers |
+| `KROGER_CLIENT_ID`, `KROGER_CLIENT_SECRET` | unset | Both set: live Kroger data. Otherwise fixtures |
+| `KROGER_BASE_URL` | `https://api.kroger.com/v1` | Kroger API host override |
+| `PUBLIC_BASE_URL` | request host | Origin used in the 402 `resource` field |
+| `PORT` | `4021` | Listen port |
 
-This service talks to the [Kroger Products API](https://developer.kroger.com/reference). A developer account is free and takes a few minutes.
-
-| Env var | Unlocks |
-|---|---|
-| `KROGER_CLIENT_ID` | Live product search — real Kroger catalog, prices, aisles, stock |
-| `KROGER_CLIENT_SECRET` | (same; both are required together) |
-| `KROGER_BASE_URL` | Override the API host — rarely needed |
-
-**Without them, everything still works.** The service falls back to a deterministic fixture catalog and marks every response `"source": "fixture"`. That's not a mock in disguise: the field is in the JSON, in the OpenAPI schema, and in `skill.md`, so an agent can tell live data from sample data programmatically. Set the two vars and `source` flips to `"kroger"`.
-
-Kroger's client-credentials token (scope `product.compact`) is fetched on demand and cached until a minute before expiry.
+The Kroger client-credentials token (scope `product.compact`) is fetched on demand and cached until one minute before expiry. There is no signing secret in this service.
 
 ## Human checkout
 
-For a browser-facing checkout, drop in [`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal) — it reads the 402 challenge and drives the whole connect → sign → settle flow for **both** rails (Phantom on Solana, any injected wallet on EVM), with SIWX re-entry so a returning buyer skips the wallet prompt, and client-side spending caps that stop an agent or a mis-click from over-spending. Reference it from npm or the CDN; it is a separate proprietary package and is never vendored here.
+For a browser checkout, [`@three-ws/x402-payment-modal`](https://www.npmjs.com/package/@three-ws/x402-payment-modal) reads the 402 challenge and drives connect, sign and settle for both rails (Phantom on Solana, an injected wallet on Base). Wallets that sign serialized transactions can use the helpers mounted at `POST /api/x402-checkout?action=prepare|encode`.
 
 ## For AI agents
 
-- **[`skill.md`](skill.md)** — the agent-facing contract: every endpoint, its price, its response schema, and how to pay. Point your agent at this file.
-- **`GET /.well-known/x402`** — machine-readable discovery ([manifest](public/.well-known/x402)). Lists both rails per resource.
-- **[`examples/mcp-tool.md`](examples/mcp-tool.md)** — expose this service as an MCP tool for Claude in about 30 lines.
-- **[`examples/agent-client.ts`](examples/agent-client.ts)** — a complete paid call with `x402-fetch`, printing the artifact and the decoded settlement receipt.
-- **Discovery/listing** — indexable by [x402scan.com](https://x402scan.com), the [x402 Bazaar](https://x402.org), and [agentic.market](https://agentic.market). Deploy, then submit your public base URL; all three read `/.well-known/x402`.
+- [skill.md](skill.md): the agent-facing contract with every endpoint, price, schema and the payment steps.
+- [/.well-known/x402](public/.well-known/x402): discovery manifest served by the app, readable by indexers such as [x402scan.com](https://x402scan.com) and [agentic.market](https://agentic.market) once the service is deployed publicly.
+- [examples/mcp-tool.md](examples/mcp-tool.md): expose the service as an MCP tool for Claude.
+- [examples/agent-client.ts](examples/agent-client.ts): a paid call with `x402-fetch`. Coding agents: see [AGENTS.md](AGENTS.md).
+
+## FAQ
+
+### What is x402-grocery?
+
+A TypeScript Express server that searches grocery products and prices carts, and charges per call over x402. It ships with a 30-product fixture catalog and switches to the live Kroger Products API when you provide Kroger developer credentials.
+
+### Is the data real?
+
+Only with `KROGER_CLIENT_ID` and `KROGER_CLIENT_SECRET` set. Otherwise it is fixture data, and every response says so in the `source` field (`fixture` or `kroger`).
+
+### How much does it cost?
+
+$0.002 per product search and $0.005 per cart, in USDC (the `PRICES` constant in `src/server.ts`). `/health` and `/.well-known/x402` are free.
+
+### Which chains work?
+
+USDC on Base (`base-sepolia` by default, `base` with `NETWORK=base`) and on Solana (mainnet by default, `solana-devnet` with `SOLANA_NETWORK=devnet`). Read "Payment rails" above: the defaults mix a testnet with a mainnet, and the default Solana fee payer is the devnet one.
+
+### Am I charged if my request is invalid or Kroger is down?
+
+Yes. Payment is settled before the handler runs, so a 400 or a 502 from the handler comes after the charge. This is a known defect, described above.
+
+### Does it place an order or fill a Kroger cart?
+
+No. `POST /cart` only searches and prices. It returns a list with totals and an estimated 6.5% tax, and it never writes to Kroger.
+
+### How do I get Kroger credentials?
+
+Create a free developer account at [developer.kroger.com](https://developer.kroger.com), then put the client id and secret into `.env`. The server requests the `product.compact` scope.
+
+### Is it published to npm?
+
+No. Run it from a clone. The repo also ships a Claude Code plugin with a shopping skill in `plugins/x402-grocery`.
 
 ## Docs
 
-<https://nirholas.github.io/x402-grocery/> — [tutorial](docs/tutorial.md) · [API reference](docs/api.md) · [for agents](docs/agents.md)
+Site: <https://nirholas.github.io/x402-grocery/>. [Tutorial](docs/tutorial.md), [API reference](docs/api.md), [For agents](docs/agents.md). Part of the [x402 Suite](https://github.com/nirholas/x402-suite).
 
 ## Support
 
-nichxbt@gmail.com
+nichxbt@gmail.com or open an [issue](https://github.com/nirholas/x402-grocery/issues).
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
-
-Part of the [x402 Suite](https://github.com/nirholas/x402-suite).
+[Apache-2.0](LICENSE)
 
 ## Star History
 
