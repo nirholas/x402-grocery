@@ -14,14 +14,14 @@ x402-grocery is a self-hosted Express server (TypeScript) that searches grocery 
 ## Repository layout
 
 - `src/server.ts`: Express app, route table and prices (`PRICES`), free routes (`/health`, `/.well-known/x402`, `/api/x402-checkout`), startup banner.
-- `src/payments.ts`: the x402 paywall. Builds `accepts[]` per rail (Base, Solana) from environment variables, verifies and settles through the facilitator, then calls `next()`.
+- `src/payments.ts`: the x402 v2 paywall. Builds `accepts[]` per rail (Base, Solana) from environment variables, verifies the payment through the facilitator, calls `next()`, and settles only if the route answered below 400. `src/x402.ts` is the shared protocol layer (headers, CAIP-2 networks, facilitator client) on the official `@x402/*` packages; one facilitator settles both rails.
 - `src/service.ts`: product search and cart pricing. `activeSource()` picks `kroger` or `fixture`. Cart tax is a flat 6.5% estimate.
 - `src/kroger.ts`: Kroger OAuth client-credentials flow (scope `product.compact`, token cached) and `/products` search.
 - `src/fixtures.ts`: the 30-product fixture catalog and fixture store.
 - `src/schemas.ts`: per-route x402 schemas generated from `openapi.json` (do not edit by hand).
 - `public/`: static files served by the app (`index.html`, `openapi.json`, `favicon.svg`, `og.svg`, `.well-known/x402`).
 - `docs/`: the GitHub Pages site (`index.html`, `sitemap.xml`, `llms.txt`) plus `api.md`, `agents.md`, `tutorial.md`.
-- `examples/`: `agent-client.ts` (paid call with `x402-fetch`), `curl.md`, `mcp-tool.md`.
+- `examples/`: `agent-client.ts` (paid call with `@x402/fetch`), `curl.md`, `mcp-tool.md`.
 - `plugins/x402-grocery/`: a Claude Code plugin with a shopping skill.
 - `vendor/bigint-buffer/`: vendored `bigint-buffer` without the native binding (fixes CVE-2025-3194).
 - `skill.md`, `openapi.json`: the agent-facing contract.
@@ -47,8 +47,8 @@ There is no test suite and no linter. Run `npm run typecheck` before you conside
 - TypeScript runs in strict mode; do not loosen `tsconfig.json` to make an error go away.
 - `.env` files are gitignored; never commit credentials, and read configuration from environment variables.
 - Keep README, `skill.md`, `openapi.json` and `public/.well-known/x402` in step: prices and routes appear in all of them.
-- Payment is verified and settled in `src/payments.ts` before the route handler runs. A handler that returns 400 or 502 has already charged the payer. Do not add new validation inside a handler without noting that, and prefer moving settlement after the handler.
-- Defaults are not production defaults: Solana is mainnet by default, Base is `base-sepolia`, the pay-to addresses are public suite addresses, and `SOLANA_FEE_PAYER` defaults to PayAI's devnet sponsor. Do not present them as a ready mainnet setup.
+- Payment is verified in `src/payments.ts` before the route handler runs and settled only after the handler answers below 400 (x402 v2 flow, `settleOnSuccess` in `src/x402.ts`). A handler that returns 400 or 502 does not charge the payer. Do not mark a route `settleFirst` unless its handler does something irreversible.
+- Defaults are not production defaults: both rails are testnets (Base Sepolia and Solana Devnet, through the x402.org facilitator) and the pay-to addresses are public suite addresses. Do not present them as a ready mainnet setup.
 - Never describe fixture data as real Kroger data. Every response carries `source`.
 - Do not leave TODO comments, stub functions, placeholder data or commented-out code behind.
 - Commit messages follow Conventional Commits (`type(scope): summary`) and describe the change.

@@ -28,7 +28,8 @@ every response. Always read `source` (also shown by `GET /health`) and tell the 
 fixture data, not live Kroger prices.
 
 Payment env vars: `PAY_TO_ADDRESS` and `NETWORK` (`base-sepolia` default, `base` for mainnet),
-`SOLANA_PAY_TO_ADDRESS` and `SOLANA_NETWORK`, `FACILITATOR_URL`, `SOLANA_FACILITATOR_URL`.
+`SOLANA_PAY_TO_ADDRESS` and `SOLANA_NETWORK` (follows `NETWORK`: Devnet or mainnet), and
+`FACILITATOR_URL` (one facilitator for both rails).
 
 ## Routes
 
@@ -46,16 +47,18 @@ failures return 502 `upstream_error`.
 
 ## Paying
 
-An unpaid call returns 402 with an `accepts` array listing both rails. Sign the entry your wallet
-supports and retry with the base64 `X-PAYMENT` header. The settlement receipt is in the
-`X-PAYMENT-RESPONSE` header and in the body's `payment` field. The reference client is
-`npm run client` (`examples/agent-client.ts`, uses `x402-fetch`).
+The service speaks x402 v2. An unpaid call returns 402 with a `PAYMENT-REQUIRED` header (and the
+same JSON body) whose `accepts` array lists both rails, with CAIP-2 network ids. Sign the entry your
+wallet supports and retry with the base64 `PAYMENT-SIGNATURE` header. The payment is settled only if
+the route answers below 400, so errors are not charged. The settlement receipt is in the
+`PAYMENT-RESPONSE` header; the body's `payment` field has the payer and amount. The reference client
+is `npm run client` (`examples/agent-client.ts`, uses `@x402/fetch`).
 
 ## Example
 
 ```bash
 curl -s localhost:4021/health
-curl -i 'localhost:4021/products?q=whole%20milk&limit=2'    # 402 with accepts[]
+curl -i 'localhost:4021/products?q=whole%20milk&limit=2'    # 402 with PAYMENT-REQUIRED
 curl -s localhost:4021/cart -H 'content-type: application/json' \
   -d '{"items":[{"query":"whole milk","quantity":1},{"query":"eggs","quantity":2}]}'
 ```

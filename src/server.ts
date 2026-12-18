@@ -13,6 +13,7 @@ import {
   type RoutePrices,
 } from "./payments.js";
 import { ROUTE_SCHEMAS } from "./schemas.js";
+import { facilitatorUrl, liveManifest } from "./x402.js";
 import { activeSource, buildCart, searchProducts, type CartItemRequest } from "./service.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -48,9 +49,13 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.get("/.well-known/x402", (_req, res) => {
-  const manifest = JSON.parse(readFileSync(path.join(PUBLIC_DIR, ".well-known", "x402"), "utf8"));
-  res.type("application/json").json(manifest);
+// Discovery manifest with the live rails (networks, payTo, facilitator).
+const manifest = JSON.parse(readFileSync(path.join(PUBLIC_DIR, ".well-known", "x402"), "utf8")) as Record<
+  string,
+  unknown
+>;
+app.get("/.well-known/x402", async (_req, res) => {
+  res.type("application/json").send(JSON.stringify(await liveManifest(manifest), null, 2));
 });
 
 app.use(express.static(PUBLIC_DIR, { dotfiles: "allow" }));
@@ -106,8 +111,9 @@ app.listen(port, () => {
   console.log(`  data source: ${activeSource()}`);
   console.log("  payment rails:");
   for (const rail of activeRails()) {
-    console.log(`    ${rail.rail.padEnd(7)} ${rail.network.padEnd(14)} → ${rail.payTo}`);
+    console.log(`    ${rail.rail.padEnd(7)} ${rail.network.padEnd(40)} → ${rail.payTo}`);
   }
+  console.log(`  facilitator: ${facilitatorUrl()}`);
   if (usingSuiteDefaultPayTo()) {
     console.log(
       "  note: using suite default payTo — set PAY_TO_ADDRESS/SOLANA_PAY_TO_ADDRESS to receive funds yourself",
